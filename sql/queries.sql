@@ -46,19 +46,21 @@ LEFT JOIN users AS u
 -- ------------------------------------------------------------
 -- QUESTION A
 -- Business question:
--- What are the ten highest-value transactions?
+-- What are the ten highest-value valid post-signup transactions?
 -- ------------------------------------------------------------
 
 SELECT
-    txn_id,
-    user_id,
-    txn_date,
-    product,
-    amount
-FROM transactions
-ORDER BY amount DESC
+    t.txn_id,
+    t.user_id,
+    t.txn_date,
+    t.product,
+    t.amount
+FROM transactions AS t
+INNER JOIN users AS u
+    ON t.user_id = u.user_id
+WHERE DATE(t.txn_date) >= DATE(u.signup_date)
+ORDER BY t.amount DESC
 LIMIT 10;
-
 
 -- ------------------------------------------------------------
 -- QUESTION B

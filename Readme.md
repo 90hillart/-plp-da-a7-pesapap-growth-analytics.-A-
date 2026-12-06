@@ -5,46 +5,41 @@
 **Cohort:** 1 Million Devs for Africa Data Analysis Cohort  
 **Project:** PesaPap Growth Analytics  
 **Database:** SQLite (`pesapap.db`)  
-**Dataset Random Seed:** 77
-
----
+**Dataset random seed:** 77
 
 ## 1. Project Overview
 
-PesaPap is a fictional Kenyan digital-payments startup seeking to improve customer acquisition, engagement, transaction activity, retention and conversion.
+PesaPap is a fictional Kenyan digital-payments startup seeking to improve customer acquisition, engagement, transaction activity and conversion.
 
-This project applies Python, Pandas, NumPy, SQLite and SQL to analyse customer behaviour, evaluate business performance and assess an onboarding experiment.
+This project applies Python, Pandas, NumPy, SQLite and SQL to analyse customer behaviour, measure business performance, segment customers and evaluate an onboarding experiment.
 
-The experiment compares two customer groups:
-
-- **Group A — Control:** Original onboarding experience.
-- **Group B — Treatment:** Simplified onboarding experience.
-
-The analysis investigates whether the treatment group achieves a higher conversion rate and identifies opportunities to improve customer engagement and long-term growth.
+The analysis uses three reproducibly generated datasets containing customer registration details, transaction activity and experiment outcomes.
 
 ### Project Objectives
 
 - Validate customer, transaction and experiment data.
-- Identify and investigate transactions dated before customer signup.
-- Build a relational SQLite database from generated CSV datasets.
-- Answer business questions using SQL queries.
-- Develop a KPI scorecard supported by a metric dictionary.
+- Identify transactions occurring before customer signup.
+- Build a relational SQLite database.
+- Answer business questions using SQL.
+- Develop a KPI scorecard and metric dictionary.
 - Segment customers using Recency, Frequency and Monetary (RFM) analysis.
-- Measure customer retention through signup cohorts.
-- Evaluate the onboarding experiment using statistical tests and confidence intervals.
-- Translate analytical findings into practical business recommendations.
+- Measure customer retention using signup cohorts.
+- Evaluate an onboarding experiment using statistical tests and confidence intervals.
+- Translate findings into actionable business recommendations.
 
 ## 2. Dataset Description
 
-The project uses three synthetic datasets generated with NumPy's random generator using seed `77`, ensuring reproducibility.
+The project uses three generated CSV datasets.
 
 | Dataset | Description | Records |
 |---|---|---:|
-| `users.csv` | Customer registration details, county and acquisition channel | 3,000 |
+| `users.csv` | Customer signup details, county and acquisition channel | 3,000 |
 | `transactions.csv` | Customer payment transactions and amounts | 12,000 |
-| `experiment.csv` | Experiment group assignments and conversion outcomes | 3,000 |
+| `experiment.csv` | Experiment assignment and conversion outcomes | 3,000 |
 
-### 2.1 Database Tables and Relationships
+All datasets are generated using NumPy's random generator with seed `77` to ensure reproducibility.
+
+### Database Tables and Relationships
 
 **Users**
 
@@ -64,12 +59,10 @@ Stores customer payment activity.
 | Column | Description | Key |
 |---|---|---|
 | `txn_id` | Unique transaction identifier | Primary Key |
-| `user_id` | Customer associated with the transaction | Foreign Key |
+| `user_id` | Customer who made the transaction | Foreign Key |
 | `txn_date` | Transaction date | |
 | `product` | Payment product category | |
 | `amount` | Transaction amount in KES | |
-
-The `user_id` foreign key references `users.user_id`.
 
 **Experiment**
 
@@ -77,219 +70,212 @@ Stores customer experiment assignments and conversion outcomes.
 
 | Column | Description | Key |
 |---|---|---|
-| `user_id` | Unique experiment participant | Primary Key and Foreign Key |
+| `user_id` | Customer identifier | Primary Key and Foreign Key |
 | `group` | Experiment group A or B | |
 | `converted` | Binary conversion outcome (0 or 1) | |
 
-The `user_id` foreign key references `users.user_id`.
+The `transactions.user_id` and `experiment.user_id` columns reference `users.user_id`.
 
-### 2.2 Entity Relationship
-
-The database follows a relational structure in which each user can have multiple transactions and one experiment assignment.
+### Entity Relationship
 
 ```text
                  USERS
               PK: user_id
-                    |
-          +---------+---------+
-          |                   |
-          |                   |
-     TRANSACTIONS          EXPERIMENT
-     PK: txn_id            PK/FK: user_id
-     FK: user_id           group
-     txn_date              converted
-     product
-     amount
+                   |
+           +-------+-------+
+           |               |
+           |               |
+      TRANSACTIONS     EXPERIMENT
+      PK: txn_id       PK/FK: user_id
+      FK: user_id      group
+      txn_date         converted
+      product
+      amount
 ```
+
+One customer can have multiple transactions and one experiment assignment.
 
 ## 3. Data Quality and Validation
 
-Data quality checks are performed before behavioural analysis and KPI calculations.
-
-The validation process covers:
+The analysis checks:
 
 - Missing values and duplicate records.
 - Primary-key uniqueness.
 - Foreign-key integrity.
-- Valid transaction amounts.
+- Non-positive transaction amounts.
 - Valid experiment group assignments.
-- Binary conversion values.
+- Binary conversion outcomes.
 - Transactions dated before the associated customer's signup date.
 
-### 3.1 Pre-signup Transaction Investigation
+The generated transaction dataset contains 12,000 records. After excluding transactions dated before customer signup, **8,263 valid post-signup transactions** remain for behavioural analysis.
 
-A transaction should not normally be treated as customer activity if it occurred before the associated customer's registration date.
+Pre-signup transactions are retained in the source dataset but excluded from behavioural KPIs, RFM calculations and cohort analysis to avoid attributing activity to customers before registration.
 
-The analysis identified:
+## 4. SQL Analysis
 
-| Data quality measure | Records |
+The SQL analysis is implemented in `sql/queries.sql`.
+
+It contains a validation query and eight business-question queries covering:
+
+- Identification of the ten highest-value valid transactions.
+- Transaction value, transaction count and average transaction value by county.
+- Products with more than 200 valid transactions.
+- County ranking using `RANK()`.
+- Transaction classification using `CASE WHEN`.
+- Monthly transaction value and month-over-month change using CTEs and `LAG()`.
+- County-level monthly growth trends.
+- Product-level monthly performance trends.
+
+The queries demonstrate joins, filtering, aggregation, `HAVING`, window functions, CTEs and conditional logic.
+
+## 5. KPI Scorecard and Metric Dictionary
+
+The notebook defines five core performance indicators.
+
+| KPI | Definition | Calculation |
+|---|---|---|
+| Total Transaction Value | Sum of all valid post-signup transaction amounts | `SUM(amount)` |
+| Total Transactions | Count of valid post-signup transactions | `COUNT(DISTINCT txn_id)` |
+| Active Users | Distinct users with at least one valid transaction | `COUNT(DISTINCT user_id)` |
+| Average Transaction Value | Average amount per valid transaction | `SUM(amount) / COUNT(txn_id)` |
+| Transactions per Active User | Average valid transaction count per active user | `Total Transactions / Active Users` |
+
+### Observed KPI Results
+
+<escape>| KPI | Result |
 |---|---:|
-| Total transactions | 12,000 |
-| Valid post-signup transactions | 8,263 |
-| Pre-signup transactions | 3,737 |
-| Pre-signup share | 31.14% |
+| Total Transaction Value | KES 10,956,778 |
+| Total Transactions | 8,263 |
+| Active Users | 2,716 |
+| Average Transaction Value | KES 1,326 |
+| Transactions per Active User | 3.04 |</escape>
 
-Pre-signup transactions are flagged and excluded from behavioural analysis, RFM segmentation, cohort activity and transaction-based KPIs.
+These figures represent generated transaction activity, not audited company revenue or accounting revenue.
 
-The original generated records are retained for transparency. This approach prevents transactions from being incorrectly attributed to customer activity before registration.
+### Monthly Performance
 
-## 4. Analytical Approach
+The notebook also calculates monthly transaction value, transaction count, active users and month-over-month change.
 
-### 4.1 SQL Analysis
+The observed monthly transaction values are:
 
-The project uses SQLite to query the generated relational database.
+| Month | Transaction Value (KES) |
+|---|---:|
+| January 2026 | 284,963 |
+| February 2026 | 1,140,582 |
+| March 2026 | 1,930,354 |
+| April 2026 | 2,809,368 |
+| May 2026 | 3,365,002 |
+| June 2026 | 1,426,509 |
 
-The SQL analysis includes a validation query and eight business-question queries (a–h), covering data validation, filtering, aggregation, customer activity and business performance.
+June's lower observed value should be interpreted cautiously because the generated transaction observation period ends during the month.
 
-SQL techniques include:
+## 6. RFM Customer Segmentation
 
-- `SELECT`, `WHERE` and `ORDER BY`
-- `GROUP BY` and `HAVING`
-- `JOIN` operations
-- Common Table Expressions (CTEs)
-- `CASE WHEN` conditional logic
-- Window functions
-- `LAG()` for period comparisons
+RFM analysis groups customers using three behavioural dimensions:
 
-Each query is preceded by a comment explaining the business question it answers.
+- **Recency:** How recently a customer transacted.
+- **Frequency:** How often a customer transacted.
+- **Monetary:** The total value of their transactions.
 
-Questions **g and h** incorporate CTEs, `CASE WHEN` and `LAG()` as required.
+### Segment Counts
 
-### 4.2 KPI Scorecard and Metric Dictionary
+The notebook analysed **2,716 active customers**.
 
-The KPI scorecard measures transaction performance using valid post-signup activity.
+| Customer Segment | Customers |
+|---|---:|
+| Champions | 814 |
+| Loyal Customers | 544 |
+| At Risk | 544 |
+| New/Low Engagement | 457 |
+| Potential Loyalists | 357 |
+| **Total** | **2,716** |
 
-Each metric is documented with:
+### Share of Transaction Value
 
-- Metric name.
-- Business definition.
-- Calculation methodology.
-- Source table.
-- Responsible business owner.
+| Segment | Transaction Value Share |
+|---|---:|
+| Champions | 44.33% |
+| At Risk | 27.36% |
+| Loyal Customers | 12.33% |
+| Potential Loyalists | 10.10% |
+| New/Low Engagement | 5.88% |
 
-Core metrics include:
+Champions contribute the largest share of transaction value. At-risk customers represent an important re-engagement opportunity because they account for 27.36% of transaction value.
 
-- Total transaction value.
-- Total transactions.
-- Active users.
-- Average transaction value.
-- Transactions per active user.
-- Monthly transaction value.
-- Month-over-month growth.
-- Acquisition-channel transaction and value shares.
+## 7. Cohort Retention Analysis
 
-The metric dictionary provides a consistent reference for interpreting and reporting business performance.
+Customers are grouped by signup month, and subsequent valid transaction activity is used to calculate retention.
 
-### 4.3 RFM Customer Segmentation
+The cohort analysis:
 
-Customers are grouped using three behavioural dimensions:
+- Groups customers by their signup month.
+- Measures subsequent monthly transaction activity.
+- Calculates retention percentages.
+- Presents the results in a retention table and heatmap.
+- Flags incomplete observation periods.
 
-- **Recency:** How recently a customer completed a valid transaction.
-- **Frequency:** How many valid transactions a customer completed.
-- **Monetary:** The total value of the customer's valid transactions.
+Incomplete cohort cells are excluded from conclusions about customer loyalty because they do not represent fully observed retention periods.
 
-The analysis identifies five customer segments:
+## 8. A/B Experiment Analysis
 
-1. Champions
-2. Loyal Customers
-3. Potential Loyalists
-4. At Risk
-5. New/Low Engagement
+The experiment evaluates whether the Group B onboarding treatment improves conversion compared with Group A.
 
-The notebook calculates customer counts and each segment's share of total transaction value.
+### Hypotheses
 
-The resulting segmentation supports targeted retention, reactivation and customer engagement strategies.
+- **Null hypothesis (H₀):** Group B does not improve conversion compared with Group A.
+- **Alternative hypothesis (H₁):** Group B has a higher conversion rate than Group A.
 
-### 4.4 Cohort Retention Analysis
+### Observed Results
 
-Customers are grouped by their signup month.
-
-The analysis measures the percentage of each signup cohort that continues transacting in subsequent months.
-
-A cohort retention table and heatmap are produced to identify customer engagement and retention patterns.
-
-Incomplete future observation periods are flagged and excluded from conclusions about completed retention periods. They are not incorrectly interpreted as zero retention.
-
-### 4.5 A/B Experiment Analysis
-
-The onboarding experiment compares conversion outcomes between Group A and Group B.
-
-The analysis includes:
-
-- Null and alternative hypotheses.
-- Group allocation balance assessment.
-- County and acquisition-channel balance checks.
-- Conversion counts and conversion rates.
-- Absolute and relative conversion lift.
-- Chi-square significance test.
-- 95% confidence interval for the conversion-rate difference.
-- Statistical and business interpretation.
-
-The analysis uses the actual generated experiment records rather than illustrative example figures.
-
-## 5. Experiment Results and Headline Findings
-
-### 5.1 Conversion Performance
-
-The seeded experiment produced the following results:
-
-| Metric | Group A — Control | Group B — Treatment |
+| Metric | Group A | Group B |
 |---|---:|---:|
-| Users | 1,443 | 1,557 |
+| Assigned users | 1,443 | 1,557 |
 | Conversions | 151 | 215 |
-| Non-conversions | 1,292 | 1,342 |
-| Conversion rate | 10.46% | 13.81% |
+| Conversion rate | 10.4643% | 13.8086% |
 
-**Absolute conversion lift:** +3.3443 percentage points.
+**Absolute conversion lift:** 3.3443 percentage points.
 
-**Relative conversion lift:** +31.96%.
+**Relative conversion lift:** 31.96%.
 
-### 5.2 Statistical Significance
+### Statistical Results
 
-| Statistical measure | Result |
+| Statistical Measure | Result |
 |---|---:|
 | Chi-square statistic | 7.8197 |
 | Degrees of freedom | 1 |
 | P-value | 0.005168 |
-| 95% CI lower bound | +1.0139 percentage points |
-| 95% CI upper bound | +5.6747 percentage points |
-| Significance level | 0.05 |
+| 95% CI lower bound | 1.0139% |
+| 95% CI upper bound | 5.6747% |
 
-The p-value is below the 0.05 significance threshold, and the 95% confidence interval excludes zero.
+The p-value is below the 0.05 significance threshold. The confidence interval for the absolute conversion improvement is also entirely above zero.
 
-The generated data therefore provides statistically significant evidence of a higher conversion rate in Group B.
+The observed results therefore provide statistical evidence of higher conversion in Group B.
 
-### 5.3 Group Balance Assessment
+### Group Balance Assessment
 
-The experiment allocation was not exactly 50:50.
+The experiment allocation was not exactly equal:
 
-| Group | Participants | Allocation |
-|---|---:|---:|
-| A | 1,443 | 48.10% |
-| B | 1,557 | 51.90% |
+- Group A: 1,443 users.
+- Group B: 1,557 users.
+- Allocation balance chi-square p-value: 0.0374.
 
-The overall allocation test returned a p-value of **0.0374**, indicating a statistically detectable departure from an equal split.
+The county and acquisition-channel distribution checks returned p-values of 0.6987 and 0.5758, respectively.
 
-Additional balance checks returned:
+The unequal allocation should be investigated before making a full rollout decision. Statistical significance alone does not establish business profitability.
 
-| Balance variable | P-value | Interpretation |
-|---|---:|---|
-| County | 0.6987 | No significant difference detected |
-| Acquisition channel | 0.5758 | No significant difference detected |
+Before implementation, management should assess treatment costs, contribution margin, average transaction value, retention and operational capacity.
 
-The unequal group sizes do not automatically invalidate the comparison. However, the allocation difference is documented and should be investigated when interpreting the experiment.
+## 9. Headline Recommendation
 
-### 5.4 Headline Recommendation
+The generated experiment shows a statistically significant conversion improvement in Group B, with a relative lift of 31.96%.
 
-The experiment indicates that the simplified onboarding experience is associated with a higher conversion rate in the generated dataset.
+PesaPap should investigate the unequal experiment allocation, assess the financial implications of the treatment and consider a controlled rollout evaluation before full implementation.
 
-A controlled rollout or further validation is recommended before full implementation.
+For customer growth, marketing should protect the Champion segment while prioritising targeted re-engagement campaigns for At Risk customers.
 
-Management should assess delivery or onboarding-related operating costs where applicable, contribution margin, average transaction value, customer retention and operational capacity before making a final commercial decision.
+These recommendations should be treated as analytical findings from synthetic data rather than evidence of actual company performance.
 
-Statistical significance alone does not establish profitability.
-
-## 6. Repository Structure
+## 10. Repository Structure
 
 ```text
 plp-da-a7-pesapap-growth-analytics/
@@ -307,76 +293,55 @@ plp-da-a7-pesapap-growth-analytics/
     └── growth_memo.md
 ```
 
-Generated files include:
+## 11. Technologies Used
 
-```text
-users.csv
-transactions.csv
-experiment.csv
-pesapap.db
-```
+- Python
+- Pandas
+- NumPy
+- SQLite
+- SQL
+- SciPy
+- Jupyter Notebook
 
-These files are generated locally and are excluded from Git where specified in `.gitignore`.
+## 12. Installation and Execution
 
-## 7. Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Data generation and analysis |
-| Pandas | Data cleaning, transformation and analysis |
-| NumPy | Reproducible synthetic data generation |
-| SQLite | Relational database storage |
-| SQL | Business queries and analytical reporting |
-| SciPy | Statistical hypothesis testing |
-| Matplotlib | Data visualisation |
-| Seaborn | Cohort retention heatmap |
-| Jupyter Notebook | Reproducible analysis and presentation |
-
-## 8. Installation and Execution
-
-### 8.1 Clone the Repository
+### Clone the Repository
 
 ```bash
 git clone https://github.com/90hillart/plp-da-a7-pesapap-growth-analytics.git
 ```
 
-### 8.2 Navigate into the Project
+### Navigate into the Project
 
 ```bash
 cd plp-da-a7-pesapap-growth-analytics
 ```
 
-### 8.3 Create a Virtual Environment
+### Create a Virtual Environment
 
 ```bash
 python -m venv .venv
 ```
 
-### 8.4 Activate the Environment on Windows
+### Activate on Windows
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-### 8.5 Install Dependencies
+### Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 8.6 Generate the Datasets
+### Generate the Datasets
 
 ```bash
 python generate_data.py
 ```
 
-This creates:
-
-- `users.csv`
-- `transactions.csv`
-- `experiment.csv`
-
-### 8.7 Launch Jupyter Notebook
+### Launch Jupyter Notebook
 
 ```bash
 jupyter notebook
@@ -384,56 +349,22 @@ jupyter notebook
 
 Open `pesapap_analysis.ipynb` and run all cells from beginning to end.
 
-The notebook builds the SQLite database, executes SQL queries, performs data-quality validation, calculates KPIs, conducts RFM and cohort analyses, and evaluates the onboarding experiment.
+The notebook builds the SQLite database, executes SQL queries, calculates KPIs, performs RFM and cohort analysis, and evaluates the experiment.
 
-## 9. Expected Deliverables
+## 13. Expected Deliverables
 
-| File | Description |
-|---|---|
-| `README.md` | Project documentation and findings |
-| `generate_data.py` | Original PesaPap dataset generator using seed 77 |
-| `sql/queries.sql` | Validation query and eight business SQL queries |
-| `pesapap_analysis.ipynb` | Complete reproducible analysis with outputs |
-| `reports/growth_memo.md` | Management growth recommendation |
-| `.gitignore` | Excludes generated CSV and database files |
-| `requirements.txt` | Python dependencies |
+- `README.md` — Project documentation and headline findings.
+- `generate_data.py` — Original PesaPap dataset generator.
+- `sql/queries.sql` — Validation and eight business SQL queries.
+- `pesapap_analysis.ipynb` — Reproducible analysis with outputs.
+- `reports/growth_memo.md` — Management growth recommendation.
+- `.gitignore` — Excludes generated CSV files and database files.
+- `requirements.txt` — Python dependencies.
 
-## 10. Reproducibility and Submission
+## 14. Final Submission
 
-The analysis is designed to be reproducible using the supplied dataset generator and documented installation instructions.
+**Required repository:** `plp-da-a7-pesapap-growth-analytics`  
+**GitHub owner:** `90hillart`  
+**Repository URL:** https://github.com/90hillart/plp-da-a7-pesapap-growth-analytics
 
-Before submission:
-
-1. Confirm that the repository is public.
-2. Verify that all required files exist at their specified paths.
-3. Restart the Jupyter kernel.
-4. Run `pesapap_analysis.ipynb` from the first cell to the last.
-5. Confirm that all cells execute successfully and outputs are saved.
-6. Confirm that `reports/growth_memo.md` contains the final findings and recommendation.
-7. Commit and push the completed files to GitHub.
-8. Submit the repository URL through the PLP LMS.
-
-**Required repository name:** `plp-da-a7-pesapap-growth-analytics`
-
-**GitHub owner:** `90hillart`
-
-**Repository URL:**  
-https://github.com/90hillart/plp-da-a7-pesapap-growth-analytics
-
-### 4.2 KPI Scorecard and Metric Dictionary
-
-The KPI scorecard measures PesaPap's transaction performance using 8,263 valid post-signup transactions from 2,716 active users.
-
-**Verified KPI results**
-
-| Metric | Result |
-|---|---:|
-| Total Transaction Value | KES 10,956,778 |
-| Total Transactions | 8,263 |
-| Active Users | 2,716 |
-| Average Transaction Value | KES 1,326 |
-| Transactions per Active User | 3.04 |
-
-The metric dictionary documents each KPI's name, business definition, calculation methodology, source table and responsible business owner.
-
-These metrics establish a baseline for evaluating transaction activity, customer engagement and business performance. All transaction-based measures exclude transactions dated before the associated customer's signup date.
+The repository should be public. Restart the notebook kernel, execute all cells from top to bottom, save the notebook with its outputs, and submit the repository URL through the PLP LMS.
