@@ -212,13 +212,15 @@ FROM monthly_comparison
 ORDER BY transaction_month;
 
 
+
+
 -- ------------------------------------------------------------
 -- QUESTION G
 -- Business question:
--- Which counties are growing, declining, or stable
+-- Which counties are growing, declining or stable
 -- in monthly transaction value?
 --
--- Uses CTE, CASE WHEN and LAG.
+-- Techniques: CTE, CASE WHEN and LAG.
 -- ------------------------------------------------------------
 
 WITH county_monthly_value AS (
@@ -253,9 +255,12 @@ SELECT
     ROUND(monthly_value, 2) AS monthly_value,
     ROUND(previous_month_value, 2) AS previous_month_value,
     CASE
-        WHEN previous_month_value IS NULL THEN 'No previous month'
-        WHEN monthly_value > previous_month_value THEN 'Growing'
-        WHEN monthly_value < previous_month_value THEN 'Declining'
+        WHEN previous_month_value IS NULL
+            THEN 'No previous month'
+        WHEN monthly_value > previous_month_value
+            THEN 'Growing'
+        WHEN monthly_value < previous_month_value
+            THEN 'Declining'
         ELSE 'Stable'
     END AS growth_status
 FROM county_trends
@@ -268,7 +273,7 @@ ORDER BY county, transaction_month;
 -- How does each product perform month by month,
 -- and is its transaction value increasing or decreasing?
 --
--- Uses CTE, CASE WHEN and LAG.
+-- Techniques: CTE, CASE WHEN and LAG.
 -- ------------------------------------------------------------
 
 WITH product_monthly_value AS (
@@ -307,9 +312,12 @@ SELECT
         2
     ) AS value_change,
     CASE
-        WHEN previous_month_value IS NULL THEN 'No previous month'
-        WHEN monthly_value > previous_month_value THEN 'Growing'
-        WHEN monthly_value < previous_month_value THEN 'Declining'
+        WHEN previous_month_value IS NULL
+            THEN 'No previous month'
+        WHEN monthly_value > previous_month_value
+            THEN 'Growing'
+        WHEN monthly_value < previous_month_value
+            THEN 'Declining'
         ELSE 'Stable'
     END AS product_trend
 FROM product_trends
